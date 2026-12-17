@@ -52,7 +52,7 @@ resource "google_iam_workload_identity_pool" "github" {
 }
 
 locals {
-  event = var.environment == "production" ? "pull_request" : "workflow_dispatch"
+  event = var.environment == "production" ? "push" : "workflow_dispatch"
 }
 
 resource "google_iam_workload_identity_pool_provider" "github" {

@@ -24,10 +24,16 @@ that removes these restrictions. Environment approval is a separate gate.
 | Open or update a PR | CI, including Terraform validation and mock plans |
 | Manual `verify` (default) | CI only; no GCP access |
 | Manual `staging` on `main` | Build, test and deploy without a second approval |
-| PR merged into `main` | Build, test and request production approval |
+| Push to `main` matching a merged PR | Build, test and request production approval |
 | Manual `GCP bootstrap` on `main` | Request approval to plan or apply foundation changes |
 | Manual `Trusted PR Terraform preview` on `main` | Request a staging-only preview of a specific PR revision |
 | PR closed without merging or direct push | No deployment |
+
+Production runs on the `main` push, not a PR merge ref. The workflow checks
+that the pushed SHA is the merge commit of a PR targeting `main`. Keep the
+environment restricted to `main`. If upgrading from the `pull_request`
+trigger, plan and apply the production bootstrap to update the Google OIDC
+event condition to `push` before approving the new production deployment.
 
 The two release paths package the tested backend image and static frontend
 from the same run. The deploy job pushes the image to Artifact Registry,
