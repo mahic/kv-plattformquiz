@@ -1,0 +1,24 @@
+services:
+  backend:
+    build: ./src/backend
+    ports:
+      - "127.0.0.1:8080:8080"
+  frontend:
+    image: oven/bun:1.4.5
+    working_dir: /app
+    volumes:
+      - ./src/frontend:/app
+      - /app/node_modules
+    environment:
+      BACKEND_URL: http://backend:8080
+    command: sh -c "bun install --frozen-lockfile && bun run dev --host 0.0.0.0"
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - backend
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: quiz
+      POSTGRES_USER: quiz
+      POSTGRES_PASSWORD: local-development-only
