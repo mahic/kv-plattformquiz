@@ -54,10 +54,8 @@ do not print sensitive data or upload saved Terraform plans.
 
 ## Application prerequisites
 
-The frontend is still a placeholder. Verification skips empty
-application trees, **not** deployment: missing build inputs fail packaging
-before authentication. Supply the [CI prerequisites](software-factory.md#checks-and-definition-of-done)
-and these application contracts:
+Missing build inputs fail packaging before authentication. See the
+[CI checks](software-factory.md#checks-and-definition-of-done) and these application contracts:
 
 - `src/backend/Dockerfile` builds from `src/backend/`. Listen on `0.0.0.0`
   using Cloud Run's `PORT` (default 8080). Use PostgreSQL variables `PGHOST`
@@ -230,5 +228,5 @@ Once the workflow exists on the default branch, choose **Actions > Deploy to
 GCP > Run workflow**. Select `main` and `verify` first. Check that
 `deploy` is skipped. Then select `staging` to exercise the real release path
 after setup. Confirm the Hosting URL `https://PROJECT_ID.web.app` loads and
-test an implemented `/api/` route that reads PostgreSQL. There is no manual
+shows **Healthy** after checking `/api/health`. This does not verify PostgreSQL. There is no manual
 production option.

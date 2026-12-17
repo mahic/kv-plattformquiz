@@ -7,6 +7,23 @@
 
 See [AGENTS.md](AGENTS.md) for repository-wide technology requirements.
 
+## Run locally
+
+Run `docker compose up --build` and open [Plattformquiz](http://localhost:5173).
+The React page checks `/api/health` on load. Select **Check again** to retry.
+This checks FastAPI, not the PostgreSQL service.
+
+Without Docker, start the backend with `make run`. In a second terminal:
+
+```sh
+cd src/frontend
+bun install --frozen-lockfile
+bun run dev
+```
+
+Vite forwards `/api` to `http://127.0.0.1:8080` by default. For a different
+backend port, use `BACKEND_URL=http://127.0.0.1:9000 bun run dev`.
+
 ## Run the backend
 
 ```sh
