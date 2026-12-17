@@ -1,9 +1,8 @@
 name: Deploy to GCP
 
 on:
-  pull_request:
+  push:
     branches: [main]
-    types: [closed]
   workflow_dispatch:
     inputs:
       target:
@@ -17,26 +16,48 @@ permissions:
   contents: read
 
 jobs:
+  eligibility:
+    if: >-
+      contains(fromJSON('["mahic","kristeine"]'), github.actor) &&
+      contains(fromJSON('["mahic","kristeine"]'), github.triggering_actor)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      merged: ${{ steps.merge.outputs.merged }}
+    steps:
+      - name: Verify main commit came from a merged PR
+        id: merge
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq 'any(.[]; .base.ref == "main" and .merged_at != null and .merge_commit_sha == env.GITHUB_SHA)')
+          echo "merged=$merged" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: eligibility
     if: >-
       contains(fromJSON('["mahic","kristeine"]'), github.actor) &&
       contains(fromJSON('["mahic","kristeine"]'), github.triggering_actor) &&
-      (github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true)
+      (github.event_name == 'workflow_dispatch' || needs.eligibility.outputs.merged == 'true')
     uses: ./.github/workflows/ci.yml
     with:
-      package: ${{ github.event_name == 'pull_request' || inputs.target == 'staging' }}
+      package: ${{ github.event_name == 'push' || inputs.target == 'staging' }}
 
   deploy:
     needs: build
     if: >-
       contains(fromJSON('["mahic","kristeine"]'), github.actor) &&
       contains(fromJSON('["mahic","kristeine"]'), github.triggering_actor) &&
-      (github.event.pull_request.merged == true || (inputs.target == 'staging' && github.ref == 'refs/heads/main'))
+      (github.event_name == 'push' || (inputs.target == 'staging' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    environment: ${{ github.event_name == 'pull_request' && 'production' || 'staging' }}
+    environment: ${{ github.event_name == 'push' && 'production' || 'staging' }}
     concurrency:
-      group: gcp-${{ github.event_name == 'pull_request' && 'production' || 'staging' }}
+      group: gcp-${{ github.event_name == 'push' && 'production' || 'staging' }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -52,12 +73,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Reject stale production deployments
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
-          test "$GITHUB_SHA" = "$MERGE_SHA"
           test "$GITHUB_SHA" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
       - name: Validate environment
         run: |

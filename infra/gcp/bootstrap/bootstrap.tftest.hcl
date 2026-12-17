@@ -47,10 +47,11 @@ run "production" {
   assert {
     condition = (
       strcontains(google_iam_workload_identity_pool_provider.github.attribute_condition, "assertion.environment == 'production'") &&
-      strcontains(google_iam_workload_identity_pool_provider.github.attribute_condition, "assertion.event_name == 'pull_request'") &&
+      strcontains(google_iam_workload_identity_pool_provider.github.attribute_condition, "assertion.event_name == 'push'") &&
+      strcontains(google_iam_workload_identity_pool_provider.github.attribute_condition, "assertion.ref == 'refs/heads/main'") &&
       strcontains(google_iam_workload_identity_pool_provider.github.attribute_condition, "assertion.workflow_ref == 'example/quiz/.github/workflows/deploy.yml@refs/heads/main'")
     )
-    error_message = "Production requires the production PR workflow on main."
+    error_message = "Production requires the deployment workflow on a push to main."
   }
 }
 
