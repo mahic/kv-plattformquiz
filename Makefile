@@ -1,0 +1,87 @@
+-include .env
+
+GCP_REGION ?= europe-west1
+GITHUB_REPOSITORY ?= mahic/kv-plattformquiz
+export TF_VAR_project_id := $(GCP_PROJECT_ID)
+export TF_VAR_region := $(GCP_REGION)
+export TF_VAR_environment := $(GCP_ENVIRONMENT)
+export TF_VAR_github_repository := $(GITHUB_REPOSITORY)
+export TF_STATE_BUCKET ?= $(GCP_PROJECT_ID)-terraform-state
+export BOOTSTRAP_STATE_BUCKET ?= $(GCP_PROJECT_ID)-bootstrap-state
+export BOOTSTRAP_SERVICE_ACCOUNT ?= quiz-bootstrap@$(GCP_PROJECT_ID).iam.gserviceaccount.com
+export TF_VAR_runtime_service_account ?= quiz-runtime@$(GCP_PROJECT_ID).iam.gserviceaccount.com
+export TF_VAR_image
+
+OPERATOR := terraform -chdir=infra/gcp/operator
+BOOTSTRAP := terraform -chdir=infra/gcp/bootstrap
+APP := terraform -chdir=infra/gcp/application
+INIT_FLAGS := -input=false -lockfile=readonly
+
+.PHONY: plan init check-project bootstrap-init bootstrap-plan bootstrap-apply bootstrap-outputs terraform-test
+.PHONY: operator-init operator-plan operator-apply operator-outputs bootstrap-login bootstrap-migrate
+
+plan: init
+	@: "$${TF_VAR_image:?Set TF_VAR_image to the full backend image digest}"
+	$(APP) plan -input=false -lock-timeout=5m
+
+init: check-project
+	$(APP) init $(INIT_FLAGS) -reconfigure \
+		-backend-config="bucket=$${TF_STATE_BUCKET:?Set TF_STATE_BUCKET}" \
+		-backend-config="prefix=quiz/$$TF_VAR_project_id"
+
+check-project:
+	@echo "$$TF_VAR_project_id" | grep -Eq '^[a-z][a-z0-9-]{4,28}[a-z0-9]$$' || \
+		{ echo "Set GCP_PROJECT_ID in .env to a valid project ID" >&2; exit 1; }
+
+operator-init: check-project
+	$(OPERATOR) init $(INIT_FLAGS) -reconfigure \
+		-backend-config="path=$$TF_VAR_project_id.tfstate"
+
+operator-plan: operator-init
+	$(OPERATOR) plan -input=false
+
+operator-apply: operator-init
+	$(OPERATOR) apply
+
+operator-outputs: operator-init
+	$(OPERATOR) output bootstrap_variables
+
+bootstrap-login: check-project
+	gcloud auth application-default login --impersonate-service-account="$$BOOTSTRAP_SERVICE_ACCOUNT"
+
+BOOTSTRAP_CONFIG = -backend-config="bucket=$${BOOTSTRAP_STATE_BUCKET:?Set BOOTSTRAP_STATE_BUCKET}" \
+	-backend-config="prefix=bootstrap/$$TF_VAR_project_id"
+
+bootstrap-init: check-project
+	@test ! -e "infra/gcp/bootstrap/$$TF_VAR_project_id.tfstate" || \
+		{ echo "Existing local state: follow the bootstrap migration guide first" >&2; exit 1; }
+	$(BOOTSTRAP) init $(INIT_FLAGS) -reconfigure $(BOOTSTRAP_CONFIG)
+
+bootstrap-migrate: check-project
+	@test -s "infra/gcp/bootstrap/$$TF_VAR_project_id.tfstate" && \
+		jq -e --arg path "$$TF_VAR_project_id.tfstate" \
+		'.backend.type == "local" and .backend.config.path == $$path' \
+		infra/gcp/bootstrap/.terraform/terraform.tfstate >/dev/null || \
+		{ echo "Expected the previous local backend for this project; see migration guide" >&2; exit 1; }
+	$(BOOTSTRAP) init -lockfile=readonly -migrate-state $(BOOTSTRAP_CONFIG)
+
+bootstrap-plan: bootstrap-init
+	$(BOOTSTRAP) plan -input=false -lock-timeout=5m
+
+bootstrap-apply: bootstrap-init
+	$(BOOTSTRAP) apply
+
+bootstrap-outputs: bootstrap-init
+	$(BOOTSTRAP) output
+
+terraform-test:
+	terraform -chdir=infra/gcp fmt -check -recursive
+	$(OPERATOR) init -backend=false $(INIT_FLAGS)
+	$(OPERATOR) validate
+	$(OPERATOR) test $(TEST_FLAGS)
+	$(BOOTSTRAP) init -backend=false $(INIT_FLAGS)
+	$(BOOTSTRAP) validate
+	$(BOOTSTRAP) test $(TEST_FLAGS)
+	$(APP) init -backend=false $(INIT_FLAGS)
+	$(APP) validate
+	$(APP) test $(TEST_FLAGS)

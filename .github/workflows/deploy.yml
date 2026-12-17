@@ -1,0 +1,110 @@
+name: Deploy to GCP
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Verify without GCP access or deploy to staging
+        type: choice
+        options: [verify, staging]
+        default: verify
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: >-
+      contains(fromJSON('["mahic","kristeine"]'), github.actor) &&
+      contains(fromJSON('["mahic","kristeine"]'), github.triggering_actor) &&
+      (github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true)
+    uses: ./.github/workflows/ci.yml
+    with:
+      package: ${{ github.event_name == 'pull_request' || inputs.target == 'staging' }}
+
+  deploy:
+    needs: build
+    if: >-
+      contains(fromJSON('["mahic","kristeine"]'), github.actor) &&
+      contains(fromJSON('["mahic","kristeine"]'), github.triggering_actor) &&
+      (github.event.pull_request.merged == true || (inputs.target == 'staging' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: ${{ github.event_name == 'pull_request' && 'production' || 'staging' }}
+    concurrency:
+      group: gcp-${{ github.event_name == 'pull_request' && 'production' || 'staging' }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
+      TF_VAR_region: ${{ vars.GCP_REGION || 'europe-west1' }}
+      TF_VAR_runtime_service_account: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      TF_IN_AUTOMATION: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reject stale production deployments
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          test "$GITHUB_SHA" = "$MERGE_SHA"
+          test "$GITHUB_SHA" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+      - name: Validate environment
+        run: |
+          : "${TF_VAR_project_id:?Set GCP_PROJECT_ID}"
+          : "${TF_VAR_runtime_service_account:?Set GCP_RUNTIME_SERVICE_ACCOUNT}"
+          : "${TF_STATE_BUCKET:?Set TF_STATE_BUCKET}"
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend
+          path: src/frontend/dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --global firebase-tools@16.0.0
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.17.0'
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Publish backend and capture immutable digest
+        run: |
+          gcloud auth configure-docker "$TF_VAR_region-docker.pkg.dev" --quiet
+          image="$TF_VAR_region-docker.pkg.dev/$TF_VAR_project_id/quiz/backend"
+          tag="$image:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker load -i "$RUNNER_TEMP/backend.tar"
+          docker tag quiz-backend:build "$tag"
+          docker push "$tag"
+          digest=$(gcloud artifacts docker images describe "$tag" --format='value(image_summary.digest)')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "TF_VAR_image=$image@$digest" >> "$GITHUB_ENV"
+      - name: Apply infrastructure and deploy Cloud Run
+        working-directory: infra/gcp/application
+        run: |
+          terraform init -input=false -lockfile=readonly \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="prefix=quiz/$TF_VAR_project_id"
+          terraform plan -input=false -lock-timeout=5m -out=deploy.tfplan
+          terraform apply -input=false -lock-timeout=5m deploy.tfplan
+      - name: Deploy static frontend
+        run: |
+          jq --arg region "$TF_VAR_region" '.hosting.rewrites[0].run.region = $region' firebase.json > firebase.deploy.json
+          firebase deploy --config firebase.deploy.json --only hosting --project "$TF_VAR_project_id" --non-interactive
