@@ -25,3 +25,13 @@ coverage/
 # Build outputs
 dist/
 build/
+
+# Terraform and deployment
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfvars.json
+*.tfplan
+gha-creds-*.json
+.firebase/
+firebase-debug.log

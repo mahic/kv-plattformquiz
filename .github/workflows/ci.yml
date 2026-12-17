@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      package:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    if: contains(fromJSON('["mahic","kristeine"]'), github.actor) && contains(fromJSON('["mahic","kristeine"]'), github.triggering_actor)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.17.0'
+      - name: Validate and preview infrastructure with mocked providers
+        run: make terraform-test TEST_FLAGS=-verbose
+
+  factory:
+    if: contains(fromJSON('["mahic","kristeine"]'), github.actor) && contains(fromJSON('["mahic","kristeine"]'), github.triggering_actor)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check workflow job guards against CODEOWNERS
+        run: ruby .github/tests/workflow_owners.rb
+      - name: Validate factory profiles and delegation
+        run: |
+          ruby -ryaml <<'RUBY'
+          roles = {
+            "orchestrator" => %w[read search agent atlassian/searchJiraIssuesUsingJql atlassian/getJiraIssue],
+            "requirements" => %w[read search],
+            "architect" => %w[read search],
+            "backend" => %w[read search edit execute],
+            "frontend" => %w[read search edit execute],
+            "tester" => %w[read search edit execute],
+            "docs" => %w[read search edit],
+            "code-review" => %w[read search],
+            "compliance" => %w[read search]
+          }
+          coordinator = File.read(".github/agents/factory-orchestrator.agent.md")
+          roles.each do |role, tools|
+            name = "factory-#{role}"
+            text = File.read(".github/agents/#{name}.agent.md")
+            header, body = text.delete_prefix("---\n").split("\n---\n", 2)
+            abort "Invalid profile: #{name}" unless text.start_with?("---\n") && !body.to_s.strip.empty?
+            profile = YAML.safe_load(header)
+            abort "Invalid metadata: #{name}" unless profile["name"] == name && !profile["description"].to_s.strip.empty?
+            abort "Unexpected tools: #{name}" unless profile["tools"].sort == tools.sort
+            abort "Missing delegation: #{name}" unless coordinator.include?(name)
+          end
+          RUBY
+
+  backend:
+    if: contains(fromJSON('["mahic","kristeine"]'), github.actor) && contains(fromJSON('["mahic","kristeine"]'), github.triggering_actor)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check for backend files
+        id: source
+        run: |
+          if [[ -n "$(git ls-files src/backend/ ':!src/backend/.gitkeep')" ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Backend not scaffolded; no backend checks ran."
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.source.outputs.present == 'true'
+        with:
+          python-version: '3.13'
+      - name: Check, test and build backend
+        if: steps.source.outputs.present == 'true'
+        working-directory: src/backend
+        run: |
+          python -m pip install -r requirements-dev.txt
+          ruff check .
+          pyright
+          python -m pytest
+          docker build -t quiz-backend:build .
+      - name: Package backend for deployment
+        if: inputs.package
+        run: |
+          test -f src/backend/Dockerfile
+          docker save -o backend.tar quiz-backend:build
+      - uses: actions/upload-artifact@v4
+        if: inputs.package
+        with:
+          name: backend
+          path: backend.tar
+          retention-days: 1
+
+  frontend:
+    if: contains(fromJSON('["mahic","kristeine"]'), github.actor) && contains(fromJSON('["mahic","kristeine"]'), github.triggering_actor)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check for frontend files
+        id: source
+        run: |
+          if [[ -n "$(git ls-files src/frontend/ ':!src/frontend/.gitkeep')" ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Frontend not scaffolded; no frontend checks ran."
+          fi
+      - uses: oven-sh/setup-bun@v2
+        if: steps.source.outputs.present == 'true'
+      - name: Check, test and build frontend
+        if: steps.source.outputs.present == 'true'
+        working-directory: src/frontend
+        run: |
+          bun install --frozen-lockfile
+          bun run lint
+          bun run typecheck
+          bun test
+          bun run build
+      - name: Require static application for deployment
+        if: inputs.package
+        run: test -s src/frontend/dist/index.html
+      - uses: actions/upload-artifact@v4
+        if: inputs.package
+        with:
+          name: frontend
+          path: src/frontend/dist/
+          retention-days: 1
