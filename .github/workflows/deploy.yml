@@ -64,19 +64,19 @@ jobs:
           : "${TF_VAR_project_id:?Set GCP_PROJECT_ID}"
           : "${TF_VAR_runtime_service_account:?Set GCP_RUNTIME_SERVICE_ACCOUNT}"
           : "${TF_STATE_BUCKET:?Set TF_STATE_BUCKET}"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: backend
           path: ${{ runner.temp }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: frontend
           path: src/frontend/dist
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - run: npm install --global firebase-tools@16.0.0
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: '1.17.0'
       - uses: google-github-actions/auth@v3

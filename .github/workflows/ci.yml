@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: '1.17.0'
       - name: Validate and preview infrastructure with mocked providers
@@ -79,7 +79,7 @@ jobs:
           else
             echo "::notice::Backend not scaffolded; no backend checks ran."
           fi
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: steps.source.outputs.present == 'true'
         with:
           python-version: '3.13'
@@ -97,7 +97,7 @@ jobs:
         run: |
           test -f src/backend/Dockerfile
           docker save -o backend.tar quiz-backend:build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: inputs.package
         with:
           name: backend
@@ -133,7 +133,7 @@ jobs:
       - name: Require static application for deployment
         if: inputs.package
         run: test -s src/frontend/dist/index.html
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: inputs.package
         with:
           name: frontend
