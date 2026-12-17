@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -5,6 +6,9 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from database import migrate, open_database
+from models import QuizResponse
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -39,3 +43,14 @@ def health(request: Request) -> dict[str, str]:
 def ping(request: Request) -> str:
   probe(request.app.state.engine, "SELECT id FROM quizzes LIMIT 1")
   return "pong"
+
+
+@app.get("/api/quizzes")
+def quizzes(request: Request) -> list[QuizResponse]:
+  try:
+    with request.app.state.engine.connect() as connection:
+      rows = connection.execute(text("SELECT id, name FROM quizzes ORDER BY id ASC"))
+      return [QuizResponse(id=str(row.id), name=row.name) for row in rows]
+  except SQLAlchemyError:
+    logger.exception("Failed to list quizzes")
+    raise HTTPException(status_code=503, detail="Database unavailable") from None

@@ -1,3 +1,4 @@
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
@@ -57,8 +58,62 @@ def test_ping_requires_table_but_not_rows(client):
 
 def test_database_outage(client, postgres):
   postgres.get_wrapped_container().stop(timeout=1)
-  for path in ("/api/health", "/api/ping"):
+  for path in ("/api/health", "/api/ping", "/api/quizzes"):
     assert_unavailable(client.get(path))
+
+
+def test_quizzes_empty(client):
+  response = client.get("/api/quizzes")
+  assert response.status_code == 200
+  assert response.headers["content-type"] == "application/json"
+  assert response.json() == []
+
+
+def test_quizzes_ordered_with_duplicate_names(client):
+  with app.state.engine.begin() as connection:
+    connection.execute(text("""
+      INSERT INTO quizzes (id, name) OVERRIDING SYSTEM VALUE
+      VALUES (10, 'Same'), (2, 'Æ quiz'), (3, 'Same')
+    """))
+
+  response = client.get("/api/quizzes")
+  assert response.status_code == 200
+  assert response.json() == [
+    {"id": "2", "name": "Æ quiz"},
+    {"id": "3", "name": "Same"},
+    {"id": "10", "name": "Same"},
+  ]
+
+
+def test_quizzes_large_ids_are_exact_decimal_strings(client):
+  with app.state.engine.begin() as connection:
+    connection.execute(text("""
+      INSERT INTO quizzes (id, name) OVERRIDING SYSTEM VALUE
+      VALUES (9223372036854775807, 'Maximum bigint'),
+             (9007199254740993, 'Beyond JavaScript safe integer')
+    """))
+
+  response = client.get("/api/quizzes")
+  assert response.status_code == 200
+  assert response.json() == [
+    {"id": "9007199254740993", "name": "Beyond JavaScript safe integer"},
+    {"id": "9223372036854775807", "name": "Maximum bigint"},
+  ]
+
+
+def test_quizzes_query_failure_is_logged_and_unavailable(client, caplog):
+  with app.state.engine.begin() as connection:
+    connection.execute(text("DROP TABLE quizzes"))
+
+  with caplog.at_level(logging.ERROR, logger="main"):
+    assert_unavailable(client.get("/api/quizzes"))
+  assert any(
+    record.name == "main"
+    and record.levelno == logging.ERROR
+    and record.getMessage() == "Failed to list quizzes"
+    and record.exc_info
+    for record in caplog.records
+  )
 
 
 def test_schema_and_model(client):

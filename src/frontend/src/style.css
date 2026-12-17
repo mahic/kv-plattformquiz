@@ -1,35 +1,15 @@
 body {
   margin: 0;
   min-height: 100svh;
-  display: grid;
-  place-items: center;
-  background: #f0f6f5;
-  color: #14334a;
-  font: 1rem system-ui, sans-serif;
+  background: var(--ds-color-background-default);
+  color: var(--ds-color-text-default);
+  font-family: Inter, sans-serif;
+  font-optical-sizing: auto;
+  font-feature-settings: 'cv05' 1;
 }
 
 main {
-  width: min(24rem, 90vw);
   box-sizing: border-box;
-  padding: 2rem;
-  border-radius: 1rem;
-  background: white;
-  box-shadow: 0 8px 32px #14334a12;
+  padding-block: var(--ds-size-10);
+  overflow-wrap: anywhere;
 }
-
-h1 { margin: 0; font-size: 1.75rem; }
-p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; margin: 1.5rem 0; }
-strong[data-status="Healthy"] { color: #087452; }
-strong[data-status="Check failed"] { color: #ad3024; }
-
-button {
-  background: #14334a;
-  color: white;
-  font: inherit;
-  border: none;
-  border-radius: 0.5rem;
-  padding: 0.75rem 1rem;
-  cursor: pointer;
-}
-
-button:disabled { opacity: 0.6; cursor: wait; }

@@ -33,6 +33,7 @@ PORT ?= 8080
 
 .PHONY: run plan init check-project bootstrap-init bootstrap-plan bootstrap-apply bootstrap-outputs terraform-test
 .PHONY: operator-init operator-plan operator-apply operator-outputs bootstrap-login bootstrap-migrate
+.PHONY: check check-backend check-frontend
 
 plan: init
 	@: "$${TF_VAR_image:?Set TF_VAR_image to the full backend image digest}"
@@ -40,6 +41,22 @@ plan: init
 
 run:
 	cd src/backend && uv run --locked --python 3.13 uvicorn main:app --reload --port "$(PORT)"
+
+check: check-backend check-frontend
+
+check-backend:
+	cd src/backend && uv sync --locked
+	cd src/backend && uv run --locked ruff check .
+	cd src/backend && uv run --locked pyright
+	cd src/backend && uv run --locked python -m pytest
+	docker build -t quiz-backend:build src/backend
+
+check-frontend:
+	cd src/frontend && bun install --frozen-lockfile
+	cd src/frontend && bun run lint
+	cd src/frontend && bun run typecheck
+	cd src/frontend && bun test
+	cd src/frontend && bun run build
 
 init: check-project
 	$(APP) init $(INIT_FLAGS) -reconfigure \
