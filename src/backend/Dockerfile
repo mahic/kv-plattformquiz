@@ -5,7 +5,8 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=from=ghcr.io/astral-sh/uv:0.13.17,source=/uv,target=/bin/uv \
     uv sync --locked --no-dev --no-cache
 ENV PATH="/app/.venv/bin:$PATH"
-COPY main.py .
+COPY main.py database.py models.py ./
+COPY migrations ./migrations
 
 USER 10001
 EXPOSE 8080
