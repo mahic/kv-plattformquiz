@@ -6,6 +6,7 @@ These requirements apply to the entire repository.
 
 - Keep all backend code, including tests, in `src/backend/`.
 - Build the backend with Python and FastAPI.
+- Use uv for backend Python dependencies, virtual environments and commands. Commit `pyproject.toml` and `uv.lock` together. Use `uv sync --locked` in CI and `uv sync --locked --no-dev` in Docker.
 - Use PostgreSQL as the database.
 - Run integration tests against a PostgreSQL instance started by Testcontainers.
 - Provide a `Dockerfile` that builds the deployable backend image.

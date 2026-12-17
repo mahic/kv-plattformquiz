@@ -2,10 +2,28 @@
 
 ## Repository layout
 
-- [src/backend/](src/backend/) — Python and FastAPI backend, including integration tests.
+- [src/backend/](src/backend/) — Python and FastAPI backend.
 - [src/frontend/](src/frontend/) — React frontend, including Bun unit tests.
 
 See [AGENTS.md](AGENTS.md) for repository-wide technology requirements.
+
+## Run the backend
+
+```sh
+docker build -t quiz-backend src/backend
+docker run --rm -p 127.0.0.1:8080:8080 quiz-backend
+```
+
+Open [API docs](http://localhost:8080/docs) or [the health endpoint](http://localhost:8080/api/health).
+The health check does not require a database.
+
+To run locally with uv and automatic reload, use the repository root:
+
+```sh
+make run
+```
+
+Use `make run PORT=9000` to change the port. Stop the server with Ctrl+C.
 
 ## Manual software factory
 

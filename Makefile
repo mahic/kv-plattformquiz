@@ -29,12 +29,17 @@ BOOTSTRAP := terraform -chdir=infra/gcp/bootstrap
 APP := terraform -chdir=infra/gcp/application
 INIT_FLAGS := -input=false -lockfile=readonly
 
-.PHONY: plan init check-project bootstrap-init bootstrap-plan bootstrap-apply bootstrap-outputs terraform-test
+PORT ?= 8080
+
+.PHONY: run plan init check-project bootstrap-init bootstrap-plan bootstrap-apply bootstrap-outputs terraform-test
 .PHONY: operator-init operator-plan operator-apply operator-outputs bootstrap-login bootstrap-migrate
 
 plan: init
 	@: "$${TF_VAR_image:?Set TF_VAR_image to the full backend image digest}"
 	$(APP) plan -input=false -lock-timeout=5m
+
+run:
+	cd src/backend && uv run --locked --python 3.13 uvicorn main:app --reload --port "$(PORT)"
 
 init: check-project
 	$(APP) init $(INIT_FLAGS) -reconfigure \
