@@ -1,14 +1,59 @@
 # Running one ticket in VS Code
 
 This is a supervised workflow. The operator approves the plan and owns Git,
-Jira updates and publication. No service polls Jira. Agent scope instructions
+Jira updates and publication, either manually or via the operator prompt.
+No service polls Jira. Agent scope instructions
 are not a sandbox.
+
+## Operator-assisted delivery
+
+Use the built-in VS Code **Agent** chat, not a factory profile. The
+[factory-deliver prompt](../.github/prompts/factory-deliver.prompt.md) runs
+in the operator session. It delegates lookup to the orchestrator and calls
+specialists individually so each return can trigger a Jira comment. Factory
+profiles retain their existing restrictions. The manual path below remains
+available for planning and offline work.
+
+1. Start the Atlassian MCP server, sign in and verify you can comment and
+   transition QUIZ issues. Use an authenticated GitHub CLI with permission to
+   push feature branches and open draft PRs. Keep tool confirmations enabled.
+2. Select one eligible unclaimed card using read-only intake. In a clean
+   checkout, run `git fetch origin main` and
+   `git switch --no-track -c factory/QUIZ-123 origin/main` (replace the example
+   key throughout). Do not use a checkout with unrelated work or secrets.
+3. Run `/factory-deliver QUIZ-123 authorize publication and Jira updates`.
+   This authorizes comments, milestone moves and publication for **one run**.
+   Review the plan, claim the card without moving it, then confirm the claim
+   and approve the scope. Tool confirmations may still appear.
+4. The prompt records each specialist result, including blockers. After tests
+   and both local reviews pass on the same tree it commits, pushes only that
+   feature branch and creates a draft PR to `main`. It links the PR on Jira.
+   Pending external evidence blocks final approval, not draft creation.
+5. Obtain final compliance evidence, human review and required CI results on
+   the published revision. The operator owns marking the PR ready and merging.
+   After merge run `/factory-deliver QUIZ-123 finish PR 456` with the actual PR
+   number. Supply revision-matched final policy reports if needed. The prompt
+   verifies the published head, checks, approval and merge before closing.
+   A changed head needs fresh verification and review; do not reuse old evidence.
+
+| Board 2 milestone | Column | Jira status ID |
+| --- | --- | --- |
+| Lookup and planning | To Do | `10003` |
+| Plan approved and claimed, or fixes requested | In Progress | `3` |
+| Local tests passed, code review starting | Code review | `10004` |
+| Code review passed, through draft PR and external checks | Security review | `10006` |
+| Follow-up verified merge and required evidence | Done | `10005` |
+
+If a board mapping changes, a tool fails or someone moves the card, stop and
+reconcile manually. Check existing comments, branch SHA and PR before retrying
+any incomplete action. Never restart delivery blindly on a partially published
+branch. This prompt is interactive, not a background listener or a CI job.
 
 ## Read-only Jira intake
 
 In VS Code, run **MCP: List Servers**, start `atlassian` and sign in to
 `kartverket-plattform-innovasjon.atlassian.net`. Start a new chat with
-`factory-orchestrator`. Only this profile lists the two Jira MCP tools for
+`factory-orchestrator`. Only this factory profile lists the two Jira MCP tools for
 JQL search and issue retrieval. This does not change your account permissions.
 
 - `Look up the next eligible QUIZ ticket only. Do not start planning.`
@@ -54,7 +99,7 @@ flowchart TD
     Decision -->|Local review complete| Summary[Return draft PR summary and pending checks]
 ```
 
-## Start a run
+## Start a manual run
 
 1. Open the repository root in VS Code with GitHub Copilot Chat signed in.
    Use **Chat: Open Customizations** > **Agents** to check that the nine
