@@ -43,7 +43,7 @@ jobs:
       TF_VAR_github_repository: ${{ github.repository }}
       BOOTSTRAP_STATE_BUCKET: ${{ vars.BOOTSTRAP_STATE_BUCKET }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Check reviewed main revision and environment

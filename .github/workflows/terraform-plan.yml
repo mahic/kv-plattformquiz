@@ -55,7 +55,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -e '
             .state == "open" and .base.ref == "main" and
             .head.repo.full_name == env.GITHUB_REPOSITORY and .head.sha == env.SHA'
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
