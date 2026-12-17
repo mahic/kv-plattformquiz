@@ -42,7 +42,11 @@ make run
 
 Use `make run PORT=9000` to change the port. Stop the server with Ctrl+C.
 
-## Manual software factory
+## Supervised software factory
+
+For one authorized delivery, use `/factory-deliver QUIZ-123 authorize publication and Jira updates`
+in VS Code Agent chat. See [operator setup and merge follow-up](docs/software-factory.md#operator-assisted-delivery).
+For read-only planning, use the orchestrator instead.
 
 In a new VS Code Copilot chat, select `factory-orchestrator` and ask:
 `Plan only: fetch the next eligible QUIZ ticket.` You can also paste a ticket
