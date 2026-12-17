@@ -54,7 +54,7 @@ do not print sensitive data or upload saved Terraform plans.
 
 ## Application prerequisites
 
-The source trees currently contain placeholders. Verification skips empty
+The frontend is still a placeholder. Verification skips empty
 application trees, **not** deployment: missing build inputs fail packaging
 before authentication. Supply the [CI prerequisites](software-factory.md#checks-and-definition-of-done)
 and these application contracts:

@@ -103,9 +103,9 @@ delegation references. Each application job reports a notice while its tree
 contains only `.gitkeep`. The first application change must supply the relevant
 build and test setup; missing commands then fail CI.
 
-- Backend, from `src/backend/`: use Python 3.13 in a virtual environment,
-  `python -m pip install -r requirements-dev.txt`, `ruff check .`, `pyright`,
-  `python -m pytest` and `docker build .`. Docker must be running for PostgreSQL
+- Backend, from `src/backend/`: use Python 3.13 and uv. Run `uv sync --locked`,
+  `uv run --locked ruff check .`, `uv run --locked pyright`,
+  `uv run --locked python -m pytest` and `docker build .`. Docker must be running for PostgreSQL
   Testcontainers. Include integration tests in pytest discovery.
 - Frontend, from `src/frontend/`: commit the Bun lockfile and provide the
   scripts for `bun install --frozen-lockfile`, `bun run lint`, `bun run typecheck`,
