@@ -16,6 +16,7 @@ These requirements apply to the entire repository.
 - Keep all frontend code, including tests, in `src/frontend/`.
 - Build the frontend with React using Bun as the runtime and toolchain.
 - Write and run all frontend unit tests with Bun's built-in test runner (`bun test`).
+- Use the Kartverket design system (https://design.kartverket.no) for frontend components and general frontend design layout.
 
 ## Local development
 
