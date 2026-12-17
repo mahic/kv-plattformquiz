@@ -83,19 +83,30 @@ From the repository root:
 
 ```sh
 gcloud auth application-default login
-cp .env.example .env  # only when first setting up this checkout
+test -f .env.staging || cp .env.example .env.staging
+test -f .env.production || cp .env.example .env.production
 ```
 
-Set `GCP_PROJECT_ID` in `.env` and check `GCP_ENVIRONMENT` (`staging` or
-`production`). Leave `GITHUB_REPOSITORY=mahic/kv-plattformquiz` unless using
+Configure each Git-ignored file with the matching project and environment:
+
+| File | `GCP_PROJECT_ID` | `GCP_ENVIRONMENT` |
+| --- | --- | --- |
+| `.env.staging` | `kv-plattformquiz-staging` | `staging` |
+| `.env.production` | `kv-plattformquiz` | `production` |
+
+Pass `ENV=staging` or `ENV=production` to every project-specific Make target.
+Make reads only the selected file. With neither named file present, omitting
+`ENV` still supports the legacy `.env`. `make terraform-test` needs no project.
+Do not run different environments concurrently in one checkout because Terraform
+shares backend initialization metadata. Leave `GITHUB_REPOSITORY=mahic/kv-plattformquiz` unless using
 a fork. Choose a region supported by Firebase Hosting's Cloud Run integration
 before creating resources; the default is `europe-west1`. Use unquoted
-`KEY=value` lines. Make loads `.env` automatically.
+`KEY=value` lines.
 
 ```sh
-make operator-plan      # administrator only, no existing state bucket required
-make operator-apply     # interactive creation of the bootstrap identity and bucket
-make operator-outputs   # GitHub variables for bootstrap-ENVIRONMENT
+make operator-plan ENV=staging
+make operator-apply ENV=staging
+make operator-outputs ENV=staging
 ```
 
 The [operator root](../infra/gcp/operator/) is never applied by Actions.
@@ -110,11 +121,11 @@ Have an administrator grant your Google user **Service Account Token Creator**
 on `quiz-bootstrap@PROJECT_ID.iam.gserviceaccount.com` only, then run:
 
 ```sh
-make bootstrap-login    # replaces local Application Default Credentials with impersonated ADC
-make bootstrap-init     # GCS, bootstrap/PROJECT_ID; see migration below for old state
-make bootstrap-plan     # preview the foundation
-make bootstrap-apply    # review Terraform's fresh plan and confirm interactively
-make bootstrap-outputs  # show GitHub environment variables again
+make bootstrap-login ENV=staging    # replaces local ADC with impersonated ADC
+make bootstrap-init ENV=staging     # see migration below for old state
+make bootstrap-plan ENV=staging
+make bootstrap-apply ENV=staging
+make bootstrap-outputs ENV=staging
 gcloud auth application-default login  # return to your regular identity
 ```
 
@@ -138,7 +149,10 @@ Copy each output map to **Settings > Environments > Environment variables**:
 
 Use the matching project for each environment. Do not store service account
 keys. Federation checks repository, workflow, environment, branch and event.
-Repeat setup with a separate project ID and environment for the other deployment.
+Repeat with `ENV=production`. If the production project previously trusted
+`bootstrap-staging`, review `make operator-plan ENV=production` for the change
+to `bootstrap-production` before applying. Editing a local file does not change
+Google federation or GitHub variables.
 The deployer only receives access to application state at `quiz/PROJECT_ID`.
 
 ### Migrating existing local bootstrap state
@@ -188,10 +202,10 @@ runtime account from the project ID. For `make plan`, supply a published
 backend digest (GitHub Actions supplies this automatically during a release):
 
 ```sh
-make plan TF_VAR_image=europe-west1-docker.pkg.dev/PROJECT_ID/quiz/backend@sha256:DIGEST
+make plan ENV=staging TF_VAR_image=europe-west1-docker.pkg.dev/PROJECT_ID/quiz/backend@sha256:DIGEST
 ```
 
-Alternatively set `TF_VAR_image` in `.env`. `make` and `make plan` both
+Alternatively set `TF_VAR_image` in the selected environment file. `make` and `make plan` both
 initialize the GCS backend and show the plan without applying it. For an
 existing setup, replace `TF_VAR_project_id` with `GCP_PROJECT_ID` in `.env`;
 keep any nonstandard `TF_STATE_BUCKET` and `TF_VAR_runtime_service_account`

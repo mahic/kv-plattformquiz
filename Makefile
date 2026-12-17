@@ -1,4 +1,16 @@
+ifeq ($(origin ENV),undefined)
 -include .env
+else
+ifneq ($(ENV),staging)
+ifneq ($(ENV),production)
+$(error ENV must be staging or production)
+endif
+endif
+include .env.$(ENV)
+ifneq ($(GCP_ENVIRONMENT),$(ENV))
+$(error GCP_ENVIRONMENT in .env.$(ENV) must be $(ENV))
+endif
+endif
 
 GCP_REGION ?= europe-west1
 GITHUB_REPOSITORY ?= mahic/kv-plattformquiz
@@ -30,8 +42,12 @@ init: check-project
 		-backend-config="prefix=quiz/$$TF_VAR_project_id"
 
 check-project:
+	@if [ -z "$(ENV)" ] && { [ -f .env.staging ] || [ -f .env.production ]; }; then \
+		echo "Specify ENV=staging or ENV=production" >&2; exit 1; \
+	fi
 	@echo "$$TF_VAR_project_id" | grep -Eq '^[a-z][a-z0-9-]{4,28}[a-z0-9]$$' || \
-		{ echo "Set GCP_PROJECT_ID in .env to a valid project ID" >&2; exit 1; }
+		{ echo "Set a valid GCP_PROJECT_ID in the selected environment file" >&2; exit 1; }
+	@echo "Target: $$TF_VAR_environment ($$TF_VAR_project_id)"
 
 operator-init: check-project
 	$(OPERATOR) init $(INIT_FLAGS) -reconfigure \
