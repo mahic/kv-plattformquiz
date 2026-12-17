@@ -22,6 +22,6 @@ Workflow diagrams: [Local execution](docs/software-factory.md#local-execution) |
 
 Start with `make terraform-test` for credential-free checks. Follow the
 [bootstrap guide](docs/deployment.md#one-time-setup-per-environment) before
-running `make operator-plan` and `make bootstrap-plan`. Staging releases
+running `make operator-plan ENV=staging` and `make bootstrap-plan ENV=staging`. Staging releases
 are manual with no second approval. Merging a PR into `main` requests
 [production approval](docs/deployment.md#independent-approval) in GitHub Actions.
