@@ -9,11 +9,28 @@ See [AGENTS.md](AGENTS.md) for repository-wide technology requirements.
 
 ## Run locally
 
-Run `docker compose up --build` and open [Plattformquiz](http://localhost:5173).
-The React page checks `/api/health` on load. Select **Check again** to retry.
-This checks FastAPI, not the PostgreSQL service.
+### Full stack with Compose
 
-Without Docker, start the backend with `make run`. In a second terminal:
+From the repository root, run `docker compose up --build`. Compose waits
+for PostgreSQL 16 to be healthy before starting the backend, which connects
+to `postgres:5432`. Open [Plattformquiz](http://localhost:5173). The page
+checks `/api/health` on load. Select **Check again** to retry.
+
+### Run the backend on the host
+
+Instead of starting the full stack, run only PostgreSQL in Compose. From
+the repository root, use the published port `localhost:5433` and the
+local-only Compose credentials to start the backend with uv and auto-reload:
+
+```sh
+docker compose up -d --wait postgres
+export PGHOST=localhost PGPORT=5433 PGDATABASE=quiz PGUSER=quiz
+export PGPASSWORD=local-development-only
+make run
+```
+
+Use `make run PORT=9000` to change the API port. Stop the server with Ctrl+C.
+For the frontend, run in a second terminal:
 
 ```sh
 cd src/frontend
@@ -24,23 +41,27 @@ bun run dev
 Vite forwards `/api` to `http://127.0.0.1:8080` by default. For a different
 backend port, use `BACKEND_URL=http://127.0.0.1:9000 bun run dev`.
 
-## Run the backend
+### Verify the local backend
+
+In both setups, FastAPI runs Alembic migrations to `head` before serving
+requests. The initial migration creates `quizzes`. If the database connection
+or migration fails, the backend cannot start.
+
+With the default port, open the [API docs](http://localhost:8080/docs)
+or check both endpoints from another terminal:
 
 ```sh
-docker build -t quiz-backend src/backend
-docker run --rm -p 127.0.0.1:8080:8080 quiz-backend
+curl -i http://localhost:8080/api/health
+curl -i http://localhost:8080/api/ping
 ```
 
-Open [API docs](http://localhost:8080/docs) or [the health endpoint](http://localhost:8080/api/health).
-The health check does not require a database.
+- `/api/health` runs `SELECT 1` and returns HTTP 200 with `{"status":"ok"}`.
+- `/api/ping` reads `quizzes.id` and returns HTTP 200 with the JSON string
+  `"pong"` even when the table is empty.
 
-To run locally with uv and automatic reload, use the repository root:
-
-```sh
-make run
-```
-
-Use `make run PORT=9000` to change the port. Stop the server with Ctrl+C.
+After startup, a failed database query returns HTTP 503 with
+`{"detail":"Database unavailable"}`. If `quizzes` is missing, ping can
+fail while health still succeeds.
 
 ## Supervised software factory
 

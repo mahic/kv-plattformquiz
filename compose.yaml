@@ -1,6 +1,14 @@
 services:
   backend:
     build: ./src/backend
+    environment:
+      PGHOST: postgres
+      PGDATABASE: quiz
+      PGUSER: quiz
+      PGPASSWORD: local-development-only
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8080:8080"
   frontend:
@@ -18,6 +26,13 @@ services:
       - backend
   postgres:
     image: postgres:16
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "quiz", "-d", "quiz"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
     environment:
       POSTGRES_DB: quiz
       POSTGRES_USER: quiz

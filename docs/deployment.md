@@ -66,7 +66,11 @@ Missing build inputs fail packaging before authentication. See the
 - `src/backend/Dockerfile` builds from `src/backend/`. Listen on `0.0.0.0`
   using Cloud Run's `PORT` (default 8080). Use PostgreSQL variables `PGHOST`
   (Cloud SQL Unix socket directory), `PGDATABASE`, `PGUSER` and `PGPASSWORD`.
-  Schema migrations are not part of this workflow.
+  At startup the backend runs Alembic migrations to `head` before serving
+  requests. A PostgreSQL transaction-level advisory lock serializes migrations
+  across instances. The database user must be able to apply schema changes.
+  Connection or migration failure prevents startup. No separate migration
+  job is needed.
 - `bun run build` in `src/frontend/` must emit `dist/index.html` and static
   assets. Use relative `/api/` requests. [Firebase Hosting](../firebase.json)
   forwards the original path to `quiz-api` and serves the SPA for other routes.
@@ -232,7 +236,22 @@ selection only; it does not execute the builds or verify Google permissions.
 
 Once the workflow exists on the default branch, choose **Actions > Deploy to
 GCP > Run workflow**. Select `main` and `verify` first. Check that
-`deploy` is skipped. Then select `staging` to exercise the real release path
-after setup. Confirm the Hosting URL `https://PROJECT_ID.web.app` loads and
-shows **Healthy** after checking `/api/health`. This does not verify PostgreSQL. There is no manual
-production option.
+`deploy` is skipped. There is no manual production option.
+
+### Staging verification (operator only)
+
+After setup, an authorized operator can select `staging` on `main` to
+exercise the real release path. After deployment, open the staging Hosting
+site and check for **Healthy**. Verify both routes through Hosting using
+the staging project ID:
+
+```sh
+STAGING_URL=https://kv-plattformquiz-staging.web.app
+curl -i "$STAGING_URL/api/health"
+curl -i "$STAGING_URL/api/ping"
+```
+
+Expect HTTP 200 with `{"status":"ok"}` for health (PostgreSQL `SELECT 1`)
+and `"pong"` for ping (a read from `quizzes`, even if empty). A database
+query failure returns HTTP 503 with `{"detail":"Database unavailable"}`.
+If only ping fails, check that the migrated `quizzes` table is readable.
