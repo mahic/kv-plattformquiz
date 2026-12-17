@@ -1,0 +1,27 @@
+# Local environment
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+
+# Bun and frontend builds
+node_modules/
+coverage/
+*.tsbuildinfo
+
+# Build outputs
+dist/
+build/
