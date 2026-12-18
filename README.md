@@ -116,6 +116,9 @@ font and measured layout/styles.
 
 ## Supervised software factory
 
+To run factory roles in Docker-isolated Copilot CLI sessions, see the
+[sandbox setup](docs/factory-sandboxes.md). Start with `make sandbox-build`.
+
 For one authorized delivery, use `/factory-deliver QUIZ-123 authorize publication and Jira updates`
 in VS Code Agent chat. See [operator setup and merge follow-up](docs/software-factory.md#operator-assisted-delivery).
 For read-only planning, use the orchestrator instead.
