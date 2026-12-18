@@ -13,8 +13,24 @@ See [AGENTS.md](AGENTS.md) for repository-wide technology requirements.
 
 From the repository root, run `docker compose up --build`. Compose waits
 for PostgreSQL 16 to be healthy before starting the backend, which connects
-to `postgres:5432`. Open [Plattformquiz](http://localhost:5173). The page
-checks `/api/health` on load. Select **Check again** to retry.
+to `postgres:5432`. Open [Plattformquiz](http://localhost:5173).
+
+### Front page (QUIZ-5)
+
+The front page fetches `GET /api/quizzes` and lists all persisted quiz names
+in deterministic, numeric ID ascending order. It uses official Kartverket
+React components, green CSS and Inter (loaded from an external font CDN,
+with a sans-serif fallback). Loading, empty and error states are shown;
+select **Retry** after an error to fetch again.
+
+The endpoint returns HTTP 200 with a JSON array shaped like
+`[{"id":"2","name":"Example quiz"}]`: IDs are decimal strings, names are
+strings, and an empty database returns `[]`. Database query failures return
+HTTP 503 with `{"detail":"Database unavailable"}`.
+
+The existing `quizzes` table is reused without seed data. Names are display-only:
+there is no quiz navigation. The health demo has been removed from the page,
+but `/api/health` and `/api/ping` retain their existing behavior.
 
 ### Run the backend on the host
 
@@ -48,11 +64,12 @@ requests. The initial migration creates `quizzes`. If the database connection
 or migration fails, the backend cannot start.
 
 With the default port, open the [API docs](http://localhost:8080/docs)
-or check both endpoints from another terminal:
+or check the endpoints from another terminal:
 
 ```sh
 curl -i http://localhost:8080/api/health
 curl -i http://localhost:8080/api/ping
+curl -i http://localhost:8080/api/quizzes
 ```
 
 - `/api/health` runs `SELECT 1` and returns HTTP 200 with `{"status":"ok"}`.
@@ -62,6 +79,18 @@ curl -i http://localhost:8080/api/ping
 After startup, a failed database query returns HTTP 503 with
 `{"detail":"Database unavailable"}`. If `quizzes` is missing, ping can
 fail while health still succeeds.
+
+## Local checks
+
+Run these wrappers from the repository root. Prerequisites: Bun on `PATH`,
+uv and Python 3.13, and Docker running for backend Testcontainers tests and
+the image build.
+
+- `make check` — backend and frontend checks.
+- `make check-backend` — locked uv sync, Ruff, Pyright, pytest and backend
+  Docker image build.
+- `make check-frontend` — frozen Bun install, lint, typecheck, `bun test`
+  and production build.
 
 ## Supervised software factory
 
