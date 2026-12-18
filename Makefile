@@ -35,6 +35,64 @@ PORT ?= 8080
 .PHONY: operator-init operator-plan operator-apply operator-outputs bootstrap-login bootstrap-migrate
 .PHONY: check check-backend check-frontend
 .PHONY: acceptance acceptance-live acceptance-setup
+.PHONY: sandbox-build sandbox-init sandbox-login sandbox-agent sandbox-check sandbox-export sandbox-stop sandbox-delete
+.PHONY: sandbox-publication-login sandbox-publication-prepare sandbox-publication-shell
+.PHONY: sandbox-publication-token
+.PHONY: sandbox-start sandbox-publication
+.PHONY: sandbox-mcp-setup
+.PHONY: sandbox-jira-callback
+
+TICKET ?=
+ROLE ?= factory-requirements
+CALLBACK_PORT ?=
+
+sandbox-start:
+	bash docker/factory/sandbox.sh start "$(TICKET)" "$(ROLE)"
+
+sandbox-build:
+	bash docker/factory/sandbox.sh build
+
+sandbox-init:
+	bash docker/factory/sandbox.sh init "$(TICKET)"
+
+sandbox-login:
+	bash docker/factory/sandbox.sh login "$(TICKET)"
+
+sandbox-mcp-setup:
+	bash docker/factory/sandbox.sh mcp-setup "$(TICKET)"
+
+sandbox-jira-callback:
+	python3 docker/factory/oauth-relay.py "$(TICKET)" "$(CALLBACK_PORT)"
+
+sandbox-agent:
+	bash docker/factory/sandbox.sh agent "$(TICKET)" "$(ROLE)"
+
+sandbox-check:
+	bash docker/factory/sandbox.sh check "$(TICKET)"
+
+sandbox-export:
+	bash docker/factory/sandbox.sh export "$(TICKET)"
+
+sandbox-stop:
+	bash docker/factory/sandbox.sh stop "$(TICKET)"
+
+sandbox-delete:
+	bash docker/factory/sandbox.sh delete "$(TICKET)"
+
+sandbox-publication-login:
+	bash docker/factory/sandbox.sh publication-login "$(TICKET)"
+
+sandbox-publication-token:
+	bash docker/factory/sandbox.sh publication-token "$(TICKET)"
+
+sandbox-publication:
+	bash docker/factory/sandbox.sh publication "$(TICKET)"
+
+sandbox-publication-prepare:
+	bash docker/factory/sandbox.sh publication-prepare "$(TICKET)"
+
+sandbox-publication-shell:
+	bash docker/factory/sandbox.sh publication-shell "$(TICKET)"
 
 plan: init
 	@: "$${TF_VAR_image:?Set TF_VAR_image to the full backend image digest}"

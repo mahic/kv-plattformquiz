@@ -1,9 +1,12 @@
 # Running one ticket in VS Code
 
-This is a supervised workflow. The operator approves the plan and owns Git,
-Jira updates and publication, either manually or via the operator prompt.
-No service polls Jira. Agent scope instructions
-are not a sandbox.
+This is a supervised workflow. The operator approves the plan and owns Git.
+Agent scope instructions are not a sandbox.
+
+For isolated Copilot CLI sessions instead of host subagents, use the
+[Docker sandbox setup](factory-sandboxes.md). It provides per-ticket copied
+workspaces and restricted runtime egress. Git publication can use a separate
+operator-controlled container without a host GitHub token.
 
 ## Operator-assisted delivery
 
@@ -49,12 +52,23 @@ reconcile manually. Check existing comments, branch SHA and PR before retrying
 any incomplete action. Never restart delivery blindly on a partially published
 branch. This prompt is interactive, not a background listener or a CI job.
 
-## Read-only Jira intake
+## JIRA-intake
 
 In VS Code, run **MCP: List Servers**, start `atlassian` and sign in to
 `kartverket-plattform-innovasjon.atlassian.net`. Start a new chat with
-`factory-orchestrator`. Only this factory profile lists the two Jira MCP tools for
-JQL search and issue retrieval. This does not change your account permissions.
+`factory-orchestrator`. Lookup-only requests remain read-only.
+
+The orchestrator may retrieve issues, search eligible tickets, list comments,
+append progress comments and perform approved workflow transitions. Jira
+writes require explicit operator authorization for one named QUIZ ticket
+and the current session. In Docker, Atlassian MCP must first be configured
+and authenticated.
+
+Never modify unrelated tickets, existing comments, project settings or board
+configuration. Preserve manual changes, prevent duplicate comments, verify
+write outcomes, and stop on errors or ambiguity. Mark Done only after verified
+merge and required human approval. Tool availability does not override Jira
+account permissions.
 
 - `Look up the next eligible QUIZ ticket only. Do not start planning.`
 - `Plan only: fetch the next eligible QUIZ ticket.`
@@ -122,8 +136,7 @@ flowchart TD
    Expect a readiness decision and a plan or an explanation of existing
    coverage, with no edits. Remove the criteria and use an ambiguous request
    such as "improve the quiz" to check that the agent asks for clarification.
-4. For real work, check for an existing claim, branch or PR. Claim the ticket
-   manually and confirm the claim and base commit. Review the plan, create
+4. For real work, check for an existing claim, branch or PR. Claim the ticket, assign the logged in user and confirm the claim and base commit. Review the plan, create
    a clean branch such as `factory/QUIZ-42`, and explicitly approve the scope.
    Use a separate checkout for each concurrent ticket. If delegation is
    unavailable, select the requested specialist in a fresh chat, supply its
@@ -132,7 +145,10 @@ flowchart TD
    revision identifier to both reviewers. For uncommitted work use a named
    snapshot and invalidate its reviews on any edit. Open a draft PR manually
    using the returned summary. Supply the latest CI and policy reports for
-   final review. After merge, update Jira manually.
+   final review. After merge, an explicitly authorized orchestrator may update the assigned
+Jira ticket after verifying the merge and required human approval. Otherwise,
+the operator updates Jira manually. On unavailable tools, authentication
+failures or uncertain write outcomes, stop and reconcile before retrying.
 
 ## Definition of ready
 

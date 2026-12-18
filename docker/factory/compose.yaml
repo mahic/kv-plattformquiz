@@ -1,0 +1,98 @@
+services:
+  agent:
+    image: kv-factory-agent:local
+    build:
+      context: .
+      target: agent
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 4g
+    cpus: 2
+    environment:
+      HTTP_PROXY: http://proxy:3128
+      HTTPS_PROXY: http://proxy:3128
+      http_proxy: http://proxy:3128
+      https_proxy: http://proxy:3128
+      NO_PROXY: localhost,127.0.0.1
+      no_proxy: localhost,127.0.0.1
+      UV_PYTHON_DOWNLOADS: never
+      UV_LINK_MODE: copy
+      NODE_USE_ENV_PROXY: "1"
+    volumes:
+      - workspace:/workspace
+      - policy:/workspace/.github:ro
+      - home:/home/agent
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=256m
+    networks: [sandbox]
+    depends_on: [proxy]
+  seed:
+    image: kv-factory-agent:local
+    profiles: [setup]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    network_mode: none
+    volumes:
+      - workspace:/workspace
+      - policy:/policy
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m
+  publisher:
+    image: kv-factory-publisher:local
+    build:
+      context: .
+      target: publisher
+    profiles: [publication]
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: 1
+    environment:
+      HTTP_PROXY: http://proxy:3128
+      HTTPS_PROXY: http://proxy:3128
+      http_proxy: http://proxy:3128
+      https_proxy: http://proxy:3128
+      NO_PROXY: localhost,127.0.0.1
+      no_proxy: localhost,127.0.0.1
+      GIT_TERMINAL_PROMPT: "0"
+    volumes:
+      - publication_workspace:/workspace
+      - publication_home:/home/publisher
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m
+    networks: [sandbox]
+    depends_on: [proxy]
+  proxy:
+    image: kv-factory-proxy:local
+    build:
+      context: .
+      target: proxy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 1
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m
+      - /run:rw,nosuid,nodev,noexec,size=16m
+    networks: [sandbox, egress]
+networks:
+  sandbox:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  egress: {}
+volumes:
+  workspace: {}
+  policy: {}
+  home: {}
+  publication_workspace: {}
+  publication_home: {}
