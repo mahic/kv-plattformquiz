@@ -92,6 +92,28 @@ the image build.
 - `make check-frontend` — frozen Bun install, lint, typecheck, `bun test`
   and production build.
 
+### Reproduce acceptance evidence
+
+Run `make acceptance-setup` once to install the locked frontend dependencies
+and Playwright Chromium. Then run `make acceptance` for all local checks plus
+live API/browser acceptance tests. Use `make acceptance-live` to rerun just
+the live scenarios after dependencies are installed.
+
+The live suite builds a separate Compose project with fresh PostgreSQL data
+and an automatically allocated localhost port. It checks empty and populated
+lists, ordering, duplicate names, exact bigint IDs, escaped text, green styling,
+mobile overflow, an actual database outage and keyboard retry recovery.
+It removes its containers and volumes afterward, including on test failure.
+The normal development Compose project is not modified. If the process is
+forcibly killed, remove its project with
+`docker compose -f src/frontend/compose.acceptance.yaml -p quiz-acceptance-<pid> down --volumes`.
+
+Keep the terminal results and the revision/worktree state printed by
+`make acceptance` with the PR evidence. These local checks do not replace
+external CI, security reports or human review. Live CDN font delivery and
+subjective visual review remain manual; the browser suite checks the configured
+font and measured layout/styles.
+
 ## Supervised software factory
 
 For one authorized delivery, use `/factory-deliver QUIZ-123 authorize publication and Jira updates`

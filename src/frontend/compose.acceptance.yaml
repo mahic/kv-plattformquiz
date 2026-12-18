@@ -1,0 +1,35 @@
+services:
+  backend:
+    build: ../backend
+    environment:
+      PGHOST: postgres
+      PGDATABASE: quiz
+      PGUSER: quiz
+      PGPASSWORD: local-development-only
+    depends_on:
+      postgres:
+        condition: service_healthy
+  frontend:
+    image: oven/bun:1.4.5
+    working_dir: /app
+    volumes:
+      - .:/app:ro
+      - /app/node_modules
+    environment:
+      BACKEND_URL: http://backend:8080
+    command: sh -c "bun install --frozen-lockfile && bun run dev --host 0.0.0.0"
+    ports:
+      - "127.0.0.1::5173"
+    depends_on:
+      - backend
+  postgres:
+    image: postgres:16
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "quiz", "-d", "quiz"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    environment:
+      POSTGRES_DB: quiz
+      POSTGRES_USER: quiz
+      POSTGRES_PASSWORD: local-development-only
