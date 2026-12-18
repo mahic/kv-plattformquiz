@@ -148,6 +148,17 @@ delegation references. Each application job reports a notice while its tree
 contains only `.gitkeep`. The first application change must supply the relevant
 build and test setup; missing commands then fail CI.
 
+Developers can reproduce application acceptance evidence from the repository
+root with `make acceptance-setup` (once), then `make acceptance`. The latter
+runs the backend/frontend checks below and an isolated live PostgreSQL/API/
+Chromium suite, then prints the revision and worktree changes to record with
+the results. Use `make acceptance-live` for only the live scenarios or
+`make check-backend` / `make check-frontend` for targeted checks.
+See the [acceptance instructions](../README.md#reproduce-acceptance-evidence)
+for prerequisites, tested scenarios, cleanup and remaining manual evidence.
+Only run the live suite when those application scenarios apply to the ticket;
+it does not verify unrelated acceptance criteria.
+
 - Backend, from `src/backend/`: use Python 3.13 and uv. Run `uv sync --locked`,
   `uv run --locked ruff check .`, `uv run --locked pyright`,
   `uv run --locked python -m pytest` and `docker build .`. Docker must be running for PostgreSQL

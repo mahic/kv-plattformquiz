@@ -34,6 +34,7 @@ PORT ?= 8080
 .PHONY: run plan init check-project bootstrap-init bootstrap-plan bootstrap-apply bootstrap-outputs terraform-test
 .PHONY: operator-init operator-plan operator-apply operator-outputs bootstrap-login bootstrap-migrate
 .PHONY: check check-backend check-frontend
+.PHONY: acceptance acceptance-live acceptance-setup
 
 plan: init
 	@: "$${TF_VAR_image:?Set TF_VAR_image to the full backend image digest}"
@@ -57,6 +58,20 @@ check-frontend:
 	cd src/frontend && bun run typecheck
 	cd src/frontend && bun test
 	cd src/frontend && bun run build
+
+acceptance: check
+	$(MAKE) acceptance-live
+	@echo "Acceptance checks passed. Record this revision and any worktree changes:"
+	git rev-parse HEAD
+	git status --short
+	@echo "External CI, security reports and human approval must be verified separately."
+
+acceptance-setup:
+	cd src/frontend && bun install --frozen-lockfile
+	cd src/frontend && bunx --no-install playwright install chromium
+
+acceptance-live:
+	cd src/frontend && bun test ./tests/acceptance/landing.ts --timeout 120000
 
 init: check-project
 	$(APP) init $(INIT_FLAGS) -reconfigure \
